@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -50,6 +52,7 @@ import com.gabriel.estante.data.local.EstanteDatabase
 import com.gabriel.estante.data.remote.ErroBusca
 import com.gabriel.estante.data.remote.LivroBusca
 import com.gabriel.estante.data.repository.LivroRepository
+import com.gabriel.estante.ui.navigation.ConteudoCentralizado
 import com.gabriel.estante.ui.theme.Ambar
 import com.gabriel.estante.ui.theme.CapaPadrao
 import com.gabriel.estante.ui.theme.TextoNoCartao
@@ -74,7 +77,8 @@ fun BuscaScreen(aoAbrirDetalhe: (LivroBusca) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+        // Largura limitada a 600dp e centralizada (veja ConteudoCentralizado)
+        ConteudoCentralizado(Modifier.statusBarsPadding().padding(horizontal = 20.dp)) {
             CampoBusca(
                 texto = consulta,
                 aoMudar = viewModel::aoMudarConsulta,
@@ -126,7 +130,11 @@ private fun CampoBusca(texto: String, aoMudar: (String) -> Unit, aoConfirmar: ()
 
 @Composable
 private fun Mensagem(texto: String) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+    // Rola se não couber na altura
+    Box(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
         Text(texto, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -140,7 +148,7 @@ private fun Erro(motivo: ErroBusca, aoTentarDeNovo: () -> Unit) {
         else -> "Não foi possível buscar os livros agora. Tente de novo em instantes."
     }
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

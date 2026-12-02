@@ -1,6 +1,8 @@
 package com.gabriel.estante.ui.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -10,6 +12,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,21 +58,28 @@ fun EstanteNavHost() {
         )
     }
 
+    // Vai para um dos 3 destinos (usado pela barra inferior e pelo menu lateral)
+    fun irPara(destino: Destino) {
+        navController.navigate(destino.rota) {
+            // Mantém uma única cópia de cada tela na pilha
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    // Deitado ou em tela larga: menu na lateral esquerda. Em pé: barra inferior, como sempre.
+    // A decisão é feita pelo tamanho da janela (veja usaLayoutLargo em Janela.kt).
+    val layoutLargo = usaLayoutLargo()
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = BarraNavegacao) {
+            if (!layoutLargo) NavigationBar(containerColor = BarraNavegacao) {
                 Destino.entries.forEach { destino ->
                     NavigationBarItem(
                         selected = rotaAtual == destino.rota,
-                        onClick = {
-                            navController.navigate(destino.rota) {
-                                // Mantém uma única cópia de cada tela na pilha
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { irPara(destino) },
                         icon = { Icon(destino.icone, contentDescription = destino.nome) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Ambar,
@@ -79,10 +91,28 @@ fun EstanteNavHost() {
             }
         }
     ) { padding ->
+        Row(Modifier.padding(padding)) {
+        if (layoutLargo) {
+            // Menu lateral: mesmos 3 destinos e ícones, fundo preto, selecionado em âmbar
+            NavigationRail(containerColor = BarraNavegacao, modifier = Modifier.fillMaxHeight()) {
+                Destino.entries.forEach { destino ->
+                    NavigationRailItem(
+                        selected = rotaAtual == destino.rota,
+                        onClick = { irPara(destino) },
+                        icon = { Icon(destino.icone, contentDescription = destino.nome) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = Ambar,
+                            unselectedIconColor = Color.White,
+                            indicatorColor = BarraNavegacao
+                        )
+                    )
+                }
+            }
+        }
         NavHost(
             navController = navController,
             startDestination = Destino.ESTANTE.rota,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.weight(1f)
         ) {
             composable(Destino.ESTANTE.rota) {
                 // Livro da estante já está no Room: basta o olId
@@ -121,6 +151,7 @@ fun EstanteNavHost() {
             composable(Destino.MAIS_AVALIADOS.rota) {
                 RankingScreen(aoAbrirDetalhe = { l -> abrirDetalhe(l.olId, l.titulo, l.autor, l.capaUrl) })
             }
+        }
         }
     }
 }

@@ -35,6 +35,7 @@ import coil3.compose.AsyncImage
 import com.gabriel.estante.data.repository.NotaExemplo
 import com.gabriel.estante.data.repository.NotasExemploRepository
 import com.gabriel.estante.data.repository.comoNota
+import com.gabriel.estante.ui.navigation.ConteudoCentralizado
 import com.gabriel.estante.ui.theme.Ambar
 import com.gabriel.estante.ui.theme.CapaPadrao
 import com.gabriel.estante.ui.theme.Cartao
@@ -53,7 +54,8 @@ fun RankingScreen(aoAbrirDetalhe: (NotaExemplo) -> Unit) {
     val livros by viewModel.livros.collectAsState()
     val aba by viewModel.aba.collectAsState()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+    // Largura limitada a 600dp e centralizada (veja ConteudoCentralizado)
+    ConteudoCentralizado(Modifier.statusBarsPadding().padding(horizontal = 20.dp)) {
         Text(
             "Mais Avaliados",
             style = MaterialTheme.typography.headlineLarge,

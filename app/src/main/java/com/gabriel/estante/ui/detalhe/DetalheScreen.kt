@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +57,7 @@ import com.gabriel.estante.data.repository.LivroRepository
 import com.gabriel.estante.data.repository.NotaExemplo
 import com.gabriel.estante.data.repository.NotasExemploRepository
 import com.gabriel.estante.data.repository.comoNota
+import com.gabriel.estante.ui.navigation.usaLayoutLargo
 import com.gabriel.estante.ui.theme.Ambar
 import com.gabriel.estante.ui.theme.CapaPadrao
 import com.gabriel.estante.ui.theme.Cartao
@@ -93,14 +96,19 @@ fun DetalheScreen(
     var mostrarAvaliacao by remember { mutableStateOf(false) }
     var mostrarRemocao by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        // Dados do Room têm prioridade; senão, usa o que veio pela navegação
+    val paisagem = usaLayoutLargo()
+
+    // Parte de cima/esquerda: capa, título, autor, notas e botão principal.
+    // Dados do Room têm prioridade; senão, usa o que veio pela navegação.
+    val topo: @Composable (Modifier) -> Unit = { modificador ->
         Topo(
             titulo = livro?.titulo ?: titulo,
             autor = livro?.autor ?: autor,
             capaUrl = livro?.capaUrl ?: capaUrl,
             aoVoltar = aoVoltar,
-            notaExemplo = notaExemplo
+            notaExemplo = notaExemplo,
+            paisagem = paisagem,
+            modifier = modificador
         ) {
             // Só mostra o botão depois que o Room respondeu, para não piscar o estado errado
             if (estado.carregado) {
@@ -111,20 +119,44 @@ fun DetalheScreen(
                 }
             }
         }
+    }
 
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-            SecaoSinopse(sinopse)
-            // Só aparece se o livro está nos dados de exemplo
-            notaExemplo?.let { SecaoResenha(it) }
+    // Parte de baixo/direita: sinopse, resenhas, progresso, avaliação e "Remover da estante"
+    val conteudo: @Composable ColumnScope.() -> Unit = {
+        SecaoSinopse(sinopse)
+        // Só aparece se o livro está nos dados de exemplo
+        notaExemplo?.let { SecaoResenha(it) }
 
-            if (livro != null) {
-                Progresso(livro, aoSalvar = viewModel::salvarProgresso)
-                Avaliacao(livro)
-                TextButton(
-                    onClick = { mostrarRemocao = true },
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
-                ) { Text("Remover da estante", color = MaterialTheme.colorScheme.error) }
-            }
+        if (livro != null) {
+            Progresso(livro, aoSalvar = viewModel::salvarProgresso)
+            Avaliacao(livro)
+            TextButton(
+                onClick = { mostrarRemocao = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
+            ) { Text("Remover da estante", color = MaterialTheme.colorScheme.error) }
+        }
+    }
+
+    if (paisagem) {
+        // Deitado: duas colunas. A da esquerda tem a capa pequena e os dados principais;
+        // a da direita rola sozinha com o resto.
+        Row(Modifier.fillMaxSize()) {
+            topo(Modifier.weight(0.4f).fillMaxHeight())
+            Column(
+                Modifier
+                    .weight(0.6f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .padding(20.dp),
+                content = conteudo
+            )
+        }
+    } else {
+        // Em pé: layout de sempre, tudo numa coluna que rola
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            topo(Modifier.fillMaxWidth())
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp), content = conteudo)
         }
     }
 
@@ -165,13 +197,21 @@ private fun Topo(
     capaUrl: String?,
     aoVoltar: () -> Unit,
     notaExemplo: NotaExemplo?,
+    paisagem: Boolean,
+    modifier: Modifier,
     botao: @Composable () -> Unit
 ) {
+    // Em pé: cantos de baixo arredondados. Deitado: painel à esquerda, cantos da direita arredondados.
+    val forma = if (paisagem) RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp)
+    else RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+    // Deitado, o painel da esquerda também rola se o conteúdo não couber na altura
+    val rolagem = rememberScrollState()
+
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+        modifier
+            .clip(forma)
             .background(Cartao)
+            .then(if (paisagem) Modifier.verticalScroll(rolagem) else Modifier)
             .statusBarsPadding()
             .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -187,7 +227,11 @@ private fun Topo(
             contentDescription = "Capa de $titulo",
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(width = 170.dp, height = 240.dp)
+                // Deitado a capa é menor, com altura limitada
+                .size(
+                    width = if (paisagem) 110.dp else 170.dp,
+                    height = if (paisagem) 160.dp else 240.dp
+                )
                 .clip(RoundedCornerShape(4.dp))
                 .background(CapaPadrao)
         )
@@ -371,7 +415,8 @@ private fun DialogoAvaliacao(
         onDismissRequest = aoCancelar,
         title = { Text("Avaliar") },
         text = {
-            Column {
+            // Rola se não couber na altura (ex.: celular deitado); o Salvar fica sempre visível
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center

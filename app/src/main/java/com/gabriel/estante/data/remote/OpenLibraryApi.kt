@@ -54,21 +54,33 @@ private data class RespostaObra(
 private val SEPARADOR = Regex("""(?m)^[ 	]*-{2,}[ 	]*$""")
 // Link em Markdown: [texto](endereço)
 private val LINK_MARKDOWN = Regex("""\[([^\]]*)\]\([^)]*\)""")
+// Link de referência: [texto][1]
+private val LINK_REFERENCIA = Regex("""\[([^\]]*)\]\[\d+\]""")
+// Linha de definição de link: "[1]: https://..."
+private val DEFINICAO_LINK = Regex("""(?m)^[ \t]*\[\d+\]:.*$""")
+// Parênteses que ficaram vazios depois de remover um link: "()"
+private val PARENTESES_VAZIOS = Regex("""\(\s*\)""")
 
 /**
  * Limpa a sinopse da Open Library antes de mostrar na tela.
  *
  * Antes (texto cru da API):
- *   Um faroleiro encontra um diário. Leia [mais](https://exemplo.com/farol).
+ *   Um faroleiro encontra um diário. Leia [mais](https://exemplo.com/farol)
+ *   e veja o [guia][2]. ([Source][1])
  *
+ *   [1]: https://exemplo.com/fonte
+ *   [2]: https://exemplo.com/guia
  *   ----------
  *   See also:
  *   * [Outro livro](https://exemplo.com/outro)
  * Depois:
- *   Um faroleiro encontra um diário. Leia mais.
+ *   Um faroleiro encontra um diário. Leia mais
+ *   e veja o guia.
  *
  * Passos: 1) corta tudo a partir de um separador, de "See also:" ou de "([source]";
- * 2) troca [texto](endereço) só por "texto"; 3) tira espaços e linhas em branco das pontas.
+ * 2) apaga linhas de definição de link ("[1]: endereço"); 3) troca [texto](endereço) e
+ * [texto][número] só por "texto", e some por completo quando o texto é "source"/"Source";
+ * 4) tira espaços e linhas em branco das pontas.
  * Se sobrar texto vazio, quem chama deve esconder a seção.
  */
 fun limparSinopse(texto: String): String {
@@ -80,8 +92,19 @@ fun limparSinopse(texto: String): String {
     ).minOrNull()
     val semRodape = if (corte != null) texto.substring(0, corte) else texto
 
-    // 2) [texto](endereço) -> texto   e   3) tira as sobras das pontas
-    return semRodape.replace(LINK_MARKDOWN, "$1").trim()
+    // 2) Apaga as linhas "[1]: https://..."
+    val semDefinicoes = semRodape.replace(DEFINICAO_LINK, "")
+
+    // 3) [texto](endereço) -> texto; [texto][1] -> texto (ou nada, se o texto for "source")
+    val semLinks = semDefinicoes
+        .replace(LINK_MARKDOWN, "$1")
+        .replace(LINK_REFERENCIA) { m ->
+            if (m.groupValues[1].equals("source", ignoreCase = true)) "" else m.groupValues[1]
+        }
+        .replace(PARENTESES_VAZIOS, "")
+
+    // 4) Tira as sobras das pontas
+    return semLinks.trim()
 }
 
 /**

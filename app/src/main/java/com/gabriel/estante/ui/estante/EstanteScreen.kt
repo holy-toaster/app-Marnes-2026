@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import coil3.compose.AsyncImage
 import com.gabriel.estante.data.local.EstanteDatabase
 import com.gabriel.estante.data.local.Livro
 import com.gabriel.estante.data.repository.LivroRepository
+import com.gabriel.estante.ui.navigation.ConteudoCentralizado
 import com.gabriel.estante.ui.theme.Ambar
 import com.gabriel.estante.ui.theme.CapaPadrao
 import com.gabriel.estante.ui.theme.Cartao
@@ -58,7 +60,8 @@ fun EstanteScreen(aoAbrirDetalhe: (olId: String) -> Unit) {
     val livros by viewModel.livros.collectAsState()
     val filtro by viewModel.filtro.collectAsState()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+    // Largura limitada a 600dp e centralizada (veja ConteudoCentralizado)
+    ConteudoCentralizado(Modifier.statusBarsPadding().padding(horizontal = 20.dp)) {
         // Título em fonte pesada, como no design
         Text(
             "Minha Estante",
@@ -69,7 +72,11 @@ fun EstanteScreen(aoAbrirDetalhe: (olId: String) -> Unit) {
 
         if (livros.isEmpty()) {
             // Estado vazio
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            // Rola se a mensagem não couber (ex.: celular deitado)
+            Box(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     "Sua estante está vazia. Use a Pesquisa para adicionar livros.",
                     style = MaterialTheme.typography.bodyLarge,
