@@ -54,6 +54,9 @@ class LivroRepository(
     /** Observa um livro pelo olId (null = não está na estante). */
     fun observarPorOlId(olId: String): Flow<Livro?> = dao.observarPorOlId(olId)
 
+    /** Os olId de todos os livros da estante, atualizados automaticamente. */
+    fun observarOlIds(): Flow<List<String>> = dao.observarOlIds()
+
     /** Busca a sinopse da obra na Open Library. Nunca lança exceção. */
     suspend fun buscarSinopse(olId: String): ResultadoSinopse = api.buscarSinopse(olId)
 

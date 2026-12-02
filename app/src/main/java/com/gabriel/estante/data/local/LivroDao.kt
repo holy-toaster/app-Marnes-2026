@@ -49,6 +49,10 @@ interface LivroDao {
     @Query("SELECT * FROM livros WHERE olId = :olId")
     fun observarPorOlId(olId: String): Flow<Livro?>
 
+    /** Os olId de todos os livros salvos. Como é Flow, atualiza sozinho ao adicionar ou remover. */
+    @Query("SELECT olId FROM livros")
+    fun observarOlIds(): Flow<List<String>>
+
     /** Atualiza só a nota e a anotação de um livro, sem mexer nos outros campos. */
     @Query("UPDATE livros SET notaPessoal = :nota, anotacao = :anotacao WHERE id = :id")
     suspend fun atualizarNotaEAnotacao(id: Long, nota: Int, anotacao: String)

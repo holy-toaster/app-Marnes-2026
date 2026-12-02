@@ -12,23 +12,36 @@ import com.gabriel.estante.data.repository.LivroRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Os estados possíveis da tela de Pesquisa. */
 sealed interface EstadoBusca {
     data object Inicial : EstadoBusca                       // ainda não pesquisou
     data object Carregando : EstadoBusca
-    data class Resultados(val livros: List<LivroBusca>) : EstadoBusca
+    // naEstante: olId dos livros que já estão salvos (a tela usa para trocar o botão "Adicionar")
+    data class Resultados(
+        val livros: List<LivroBusca>,
+        val naEstante: Set<String> = emptySet()
+    ) : EstadoBusca
     data object SemResultados : EstadoBusca
     data class Erro(val motivo: ErroBusca) : EstadoBusca    // falha de rede, timeout ou servidor
 }
 
 class BuscaViewModel(private val repositorio: LivroRepository) : ViewModel() {
 
+    // Estado "cru" da busca (sem saber o que está na estante)
     private val _estado = MutableStateFlow<EstadoBusca>(EstadoBusca.Inicial)
-    val estado: StateFlow<EstadoBusca> = _estado
+
+    // Estado que a tela observa: combina a busca com os olId salvos no Room. Como o Room
+    // emite de novo a cada mudança (inclusive vinda da tela de Detalhes), o botão se atualiza sozinho.
+    val estado: StateFlow<EstadoBusca> = combine(_estado, repositorio.observarOlIds()) { busca, olIds ->
+        if (busca is EstadoBusca.Resultados) busca.copy(naEstante = olIds.toSet()) else busca
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EstadoBusca.Inicial)
 
     // Texto digitado no campo (fica aqui para sobreviver à rotação da tela)
     private val _consulta = MutableStateFlow("")

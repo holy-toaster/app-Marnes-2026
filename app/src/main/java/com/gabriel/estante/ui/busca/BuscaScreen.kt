@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -91,7 +92,7 @@ fun BuscaScreen(aoAbrirDetalhe: (LivroBusca) -> Unit) {
                         CircularProgressIndicator(Modifier.align(Alignment.Center), color = Ambar)
                     EstadoBusca.SemResultados -> Mensagem("Nenhum livro encontrado. Tente outro título.")
                     is EstadoBusca.Erro -> Erro(e.motivo, aoTentarDeNovo = viewModel::buscar)
-                    is EstadoBusca.Resultados -> ListaResultados(e.livros, viewModel::adicionar, aoAbrirDetalhe)
+                    is EstadoBusca.Resultados -> ListaResultados(e.livros, e.naEstante, viewModel::adicionar, aoAbrirDetalhe)
                 }
             }
         }
@@ -164,6 +165,7 @@ private fun Erro(motivo: ErroBusca, aoTentarDeNovo: () -> Unit) {
 @Composable
 private fun ListaResultados(
     livros: List<LivroBusca>,
+    naEstante: Set<String>,
     aoAdicionar: (LivroBusca) -> Unit,
     aoAbrirDetalhe: (LivroBusca) -> Unit
 ) {
@@ -172,14 +174,24 @@ private fun ListaResultados(
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
         items(livros, key = { it.olId }) { livro ->
-            CartaoLivro(livro, aoAbrir = { aoAbrirDetalhe(livro) }, aoAdicionar = { aoAdicionar(livro) })
+            CartaoLivro(
+                livro,
+                jaNaEstante = livro.olId in naEstante,
+                aoAbrir = { aoAbrirDetalhe(livro) },
+                aoAdicionar = { aoAdicionar(livro) }
+            )
         }
     }
 }
 
 // Cartão cinza-claro: capa, título, autor e botão "Adicionar" (tocar no cartão abre os Detalhes)
 @Composable
-private fun CartaoLivro(livro: LivroBusca, aoAbrir: () -> Unit, aoAdicionar: () -> Unit) {
+private fun CartaoLivro(
+    livro: LivroBusca,
+    jaNaEstante: Boolean,
+    aoAbrir: () -> Unit,
+    aoAdicionar: () -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -215,10 +227,24 @@ private fun CartaoLivro(livro: LivroBusca, aoAbrir: () -> Unit, aoAdicionar: () 
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Button(
-            onClick = aoAdicionar,
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Ambar, contentColor = TextoNoCartao)
-        ) { Text("Adicionar") }
+        if (jaNaEstante) {
+            // Selo neutro sem clique: o livro já está salvo
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF424242))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Text("Na estante", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
+            }
+        } else {
+            Button(
+                onClick = aoAdicionar,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Ambar, contentColor = TextoNoCartao)
+            ) { Text("Adicionar") }
+        }
     }
 }
